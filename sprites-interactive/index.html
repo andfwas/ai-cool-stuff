@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Sprites Visualization</title>
+    <!-- Tailwind CSS CDN for easy styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the canvas and overall layout */
+        body {
+            font-family: "Inter", sans-serif;
+            background-color: #1a202c; /* Dark background for better sprite visibility */
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        canvas {
+            background-color: #000000; /* Black background for the sprite area */
+            border: 2px solid #4a5568;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            display: block;
+            touch-action: none; /* Prevent default touch actions like scrolling */
+            max-width: 100%; /* Ensure canvas is responsive */
+            height: auto; /* Maintain aspect ratio */
+        }
+        .controls {
+            background-color: #2d3748;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            width: 100%;
+            max-width: 800px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .control-group label {
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #cbd5e0;
+        }
+        .control-group input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none; /* Remove default slider styles */
+            height: 8px;
+            background: #4a5568;
+            border-radius: 5px;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+        }
+        .control-group input[type="range"]:hover {
+            opacity: 1;
+        }
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #63b3ed; /* Blue thumb */
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+        }
+        .control-group input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #63b3ed;
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #4299e1; /* Blue button */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s ease, transform 0.1s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        button:hover {
+            background-color: #3182ce;
+            transform: translateY(-2px);
+        }
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        .message-box {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #48bb78; /* Green for success */
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            pointer-events: none; /* Allow clicks to pass through when hidden */
+        }
+        .message-box.show {
+            opacity: 1;
+        }
+        .color-controls-group {
+            grid-column: span 2; /* Make color controls span two columns */
+            border: 1px solid #4a5568;
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="text-3xl font-bold mb-6 text-white">Interactive Sprites Visualization</h1>
+
+    <canvas id="smokeCanvas"></canvas>
+
+    <div class="controls">
+        <div class="control-group">
+            <label for="densitySlider">Sprites Density: <span id="densityValue">1.0</span></label>
+            <input type="range" id="densitySlider" min="0.1" max="5.0" value="1.0" step="0.1">
+        </div>
+        <div class="control-group">
+            <label for="lifetimeSlider">Sprites Lifetime: <span id="lifetimeValue">7000</span>ms</label>
+            <input type="range" id="lifetimeSlider" min="1000" max="10000" value="7000" step="100">
+        </div>
+        <div class="control-group">
+            <label for="sizeSlider">Initial Size: <span id="sizeValue">10</span>px</label>
+            <input type="range" id="sizeSlider" min="5" max="50" value="10" step="1">
+        </div>
+        <div class="control-group">
+            <label for="emissionSpeedSlider">Emission Speed: <span id="emissionSpeedValue">0.05</span></label>
+            <input type="range" id="emissionSpeedSlider" min="0.01" max="0.2" value="0.05" step="0.005">
+        </div>
+        <div class="control-group">
+            <label for="windSlider">Wind Strength: <span id="windValue">0.0</span></label>
+            <input type="range" id="windSlider" min="-1.0" max="1.0" value="0.0" step="0.05">
+        </div>
+        <div class="control-group">
+            <label for="turbulenceSlider">Turbulence: <span id="turbulenceValue">0.5</span></label>
+            <input type="range" id="turbulenceSlider" min="0.0" max="2.0" value="0.5" step="0.1">
+        </div>
+        <div class="control-group">
+            <label for="emissionAngleSlider">Emission Angle: <span id="emissionAngleValue">270</span>°</label>
+            <input type="range" id="emissionAngleSlider" min="0" max="360" value="270" step="1">
+        </div>
+        <div class="control-group">
+            <label for="emissionSpreadSlider">Emission Spread: <span id="emissionSpreadValue">15</span>°</label>
+            <input type="range" id="emissionSpreadSlider" min="0" max="90" value="15" step="1">
+        </div>
+
+        <div class="color-controls-group">
+            <h3 class="text-lg font-semibold mb-3">Sprite Color Controls</h3>
+            <div class="control-group">
+                <button id="autoColorCycleButton" class="mb-4">Turn On Auto Color</button>
+            </div>
+            <div class="control-group">
+                <label for="colorCycleSpeedSlider">Cycle Speed: <span id="colorCycleSpeedValue">0.01</span>°/s</label>
+                <input type="range" id="colorCycleSpeedSlider" min="0.001" max="1.0" value="0.01" step="0.001">
+            </div>
+            <div class="control-group">
+                <label for="minSaturationSlider">Min Saturation: <span id="minSaturationValue">50</span>%</label>
+                <input type="range" id="minSaturationSlider" min="0" max="100" value="50" step="1">
+            </div>
+            <div class="control-group">
+                <label for="maxSaturationSlider">Max Saturation: <span id="maxSaturationValue">100</span>%</label>
+                <input type="range" id="maxSaturationSlider" min="0" max="100" value="100" step="1">
+            </div>
+            <div class="control-group">
+                <label for="minLightnessSlider">Min Lightness: <span id="minLightnessValue">40</span>%</label>
+                <input type="range" id="minLightnessSlider" min="0" max="100" value="40" step="1">
+            </div>
+            <div class="control-group">
+                <label for="maxLightnessSlider">Max Lightness: <span id="maxLightnessValue">60</span>%</label>
+                <input type="range" id="maxLightnessSlider" min="0" max="100" value="60" step="1">
+            </div>
+            <div class="control-group">
+                <label for="redSlider">Sprites Color (Red): <span id="redValue">255</span></label>
+                <input type="range" id="redSlider" min="0" max="255" value="255" step="1">
+            </div>
+            <div class="control-group">
+                <label for="greenSlider">Sprites Color (Green): <span id="greenValue">255</span></label>
+                <input type="range" id="greenSlider" min="0" max="255" value="255" step="1">
+            </div>
+            <div class="control-group">
+                <label for="blueSlider">Sprites Color (Blue): <span id="blueValue">255</span></label>
+                <input type="range" id="blueSlider" min="0" max="255" value="255" step="1">
+            </div>
+        </div>
+
+        <div class="control-group col-span-full flex justify-center">
+            <button id="resetButton">Reset Sprites</button>
+        </div>
+    </div>
+
+    <div id="messageBox" class="message-box"></div>
+
+    <script>
+        // Get canvas and context
+        const canvas = document.getElementById('smokeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set initial canvas dimensions
+        let canvasWidth = 800;
+        let canvasHeight = 600;
+        canvas.width = canvasWidth;
+        canvas.height = canvasHeight;
+
+        // Message box element
+        const messageBox = document.getElementById('messageBox');
+
+        // Function to show messages
+        function showMessage(message, duration = 2000) {
+            messageBox.textContent = message;
+            messageBox.classList.add('show');
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, duration);
+        }
+
+        // HSL to RGB conversion function
+        // Source: https://css-tricks.com/converting-hsl-to-rgb/
+        function hslToRgb(h, s, l) {
+            let c = (1 - Math.abs(2 * l - 1)) * s,
+                x = c * (1 - Math.abs((h / 60) % 2 - 1)),
+                m = l - c / 2,
+                r = 0,
+                g = 0,
+                b = 0;
+
+            if (0 <= h && h < 60) {
+                r = c; g = x; b = 0;
+            } else if (60 <= h && h < 120) {
+                r = x; g = c; b = 0;
+            } else if (120 <= h && h < 180) {
+                r = 0; g = c; b = x;
+            } else if (180 <= h && h < 240) {
+                r = 0; g = x; b = c;
+            } else if (240 <= h && h < 300) {
+                r = x; g = 0; b = c;
+            } else if (300 <= h && h < 360) {
+                r = c; g = 0; b = x;
+            }
+            r = Math.round((r + m) * 255);
+            g = Math.round((g + m) * 255);
+            b = Math.round((b + m) * 255);
+
+            return [r, g, b];
+        }
+
+        // Particle class for sprite particles
+        class Particle {
+            constructor(x, y, colorR, colorG, colorB, size, emissionSpeed, lifetime, emissionAngle, emissionSpread) {
+                this.x = x;
+                this.y = y;
+
+                // Calculate initial velocity based on emission angle and spread
+                const angleRadians = (emissionAngle + (Math.random() - 0.5) * emissionSpread) * Math.PI / 180;
+                const initialVelocityMagnitude = Math.random() * emissionSpeed + 0.01; // Ensure a minimum speed
+
+                this.vx = Math.cos(angleRadians) * initialVelocityMagnitude;
+                this.vy = Math.sin(angleRadians) * initialVelocityMagnitude;
+
+                this.size = size;
+                this.initialSize = size;
+                this.opacity = 1;
+                this.life = lifetime; // milliseconds
+                this.maxLife = lifetime;
+                this.colorR = colorR;
+                this.colorG = colorG;
+                this.colorB = colorB;
+            }
+
+            // Update particle properties
+            update(deltaTime, windStrength, turbulence) {
+                this.x += this.vx * deltaTime;
+                this.y += this.vy * deltaTime;
+
+                // Apply wind
+                this.vx += windStrength * 0.01;
+
+                // Apply turbulence (random small variations)
+                this.vx += (Math.random() - 0.5) * turbulence * 0.1;
+                this.vy += (Math.random() - 0.5) * turbulence * 0.1;
+
+                // Decrease life
+                this.life -= deltaTime;
+
+                // Update opacity and size based on remaining life
+                this.opacity = Math.max(0, this.life / this.maxLife);
+                // Ensure size is never negative to prevent IndexSizeError in createRadialGradient
+                this.size = Math.max(0, this.initialSize * (this.life / this.maxLife) * 2); // Sprites expands as it rises
+            }
+
+            // Draw particle
+            draw() {
+                ctx.beginPath();
+                // Use radial gradient for a softer, more sprite-like appearance
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size);
+                gradient.addColorStop(0, `rgba(${this.colorR}, ${this.colorG}, ${this.colorB}, ${this.opacity * 0.8})`);
+                gradient.addColorStop(0.5, `rgba(${this.colorR}, ${this.colorG}, ${this.colorB}, ${this.opacity * 0.4})`);
+                gradient.addColorStop(1, `rgba(${this.colorR}, ${this.colorG}, ${this.colorB}, 0)`);
+                ctx.fillStyle = gradient;
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Array to hold all active particles
+        let particles = [];
+
+        // Sprite source position (default to bottom center)
+        let spriteSourceX = canvasWidth / 2;
+        let spriteSourceY = canvasHeight;
+
+        // Simulation parameters (default values)
+        let spriteDensity = 1.0; // How many particles per frame (higher = more dense)
+        let particleLifetime = 7000; // ms (increased for slower rise)
+        let initialParticleSize = 10; // px
+        let emissionSpeed = 0.05; // Multiplier for initial particle velocity (adjusted for slower rise)
+        let windStrength = 0.0; // Horizontal force
+        let turbulence = 0.5; // Randomness in movement
+        let emissionAngle = 270; // Degrees (0=right, 90=down, 180=left, 270=up)
+        let emissionSpread = 15; // Degrees of random spread around the emission angle
+        let spriteColorR = 255;
+        let spriteColorG = 255;
+        let spriteColorB = 255;
+
+        // Auto Color Cycle variables
+        let autoColorCycleEnabled = false;
+        let currentHue = Math.random() * 360; // Start with a random hue
+        let colorCycleSpeed = 0.01; // Degrees per second (much slower default)
+        let minSaturation = 50; // %
+        let maxSaturation = 100; // %
+        let minLightness = 40; // %
+        let maxLightness = 60; // %
+
+        // For smooth saturation and lightness transitions
+        let currentSaturation = (Math.random() * (maxSaturation - minSaturation) + minSaturation);
+        let targetSaturation = currentSaturation;
+        let currentLightness = (Math.random() * (maxLightness - minLightness) + minLightness);
+        let targetLightness = currentLightness;
+
+        const COLOR_INTERPOLATION_FACTOR = 0.0005; // How quickly current moves towards target (per ms)
+
+        // Get slider elements and value displays
+        const densitySlider = document.getElementById('densitySlider');
+        const densityValueSpan = document.getElementById('densityValue');
+        const lifetimeSlider = document.getElementById('lifetimeSlider');
+        const lifetimeValueSpan = document.getElementById('lifetimeValue');
+        const sizeSlider = document.getElementById('sizeSlider');
+        const sizeValueSpan = document.getElementById('sizeValue');
+        const emissionSpeedSlider = document.getElementById('emissionSpeedSlider');
+        const emissionSpeedValueSpan = document.getElementById('emissionSpeedValue');
+        const windSlider = document.getElementById('windSlider');
+        const windValueSpan = document.getElementById('windValue');
+        const turbulenceSlider = document.getElementById('turbulenceSlider');
+        const turbulenceValueSpan = document.getElementById('turbulenceValue');
+        const emissionAngleSlider = document.getElementById('emissionAngleSlider');
+        const emissionAngleValueSpan = document.getElementById('emissionAngleValue');
+        const emissionSpreadSlider = document.getElementById('emissionSpreadSlider');
+        const emissionSpreadValueSpan = document.getElementById('emissionSpreadValue');
+
+        // Color related elements
+        const redSlider = document.getElementById('redSlider');
+        const redValueSpan = document.getElementById('redValue');
+        const greenSlider = document.getElementById('greenSlider');
+        const greenValueSpan = document.getElementById('greenValue');
+        const blueSlider = document.getElementById('blueSlider');
+        const blueValueSpan = document.getElementById('blueValue');
+        const autoColorCycleButton = document.getElementById('autoColorCycleButton');
+        const colorCycleSpeedSlider = document.getElementById('colorCycleSpeedSlider');
+        const colorCycleSpeedValueSpan = document.getElementById('colorCycleSpeedValue');
+        const minSaturationSlider = document.getElementById('minSaturationSlider');
+        const minSaturationValueSpan = document.getElementById('minSaturationValue');
+        const maxSaturationSlider = document.getElementById('maxSaturationSlider');
+        const maxSaturationValueSpan = document.getElementById('maxSaturationValue');
+        const minLightnessSlider = document.getElementById('minLightnessSlider');
+        const minLightnessValueSpan = document.getElementById('minLightnessValue');
+        const maxLightnessSlider = document.getElementById('maxLightnessSlider');
+        const maxLightnessValueSpan = document.getElementById('maxLightnessValue');
+
+        const resetButton = document.getElementById('resetButton');
+
+        // Function to update slider values and UI
+        function updateSliderValues() {
+            spriteDensity = parseFloat(densitySlider.value);
+            densityValueSpan.textContent = spriteDensity.toFixed(1);
+
+            particleLifetime = parseInt(lifetimeSlider.value);
+            lifetimeValueSpan.textContent = particleLifetime;
+
+            initialParticleSize = parseInt(sizeSlider.value);
+            sizeValueSpan.textContent = initialParticleSize;
+
+            emissionSpeed = parseFloat(emissionSpeedSlider.value);
+            emissionSpeedValueSpan.textContent = emissionSpeed.toFixed(3);
+
+            windStrength = parseFloat(windSlider.value);
+            windValueSpan.textContent = windStrength.toFixed(2);
+
+            turbulence = parseFloat(turbulenceSlider.value);
+            turbulenceValueSpan.textContent = turbulence.toFixed(1);
+
+            emissionAngle = parseInt(emissionAngleSlider.value);
+            emissionAngleValueSpan.textContent = emissionAngle;
+
+            emissionSpread = parseInt(emissionSpreadSlider.value);
+            emissionSpreadValueSpan.textContent = emissionSpread;
+
+            // Update auto color cycle settings
+            colorCycleSpeed = parseFloat(colorCycleSpeedSlider.value);
+            colorCycleSpeedValueSpan.textContent = colorCycleSpeed.toFixed(3); // Increased precision
+            minSaturation = parseInt(minSaturationSlider.value);
+            minSaturationValueSpan.textContent = minSaturation;
+            maxSaturation = parseInt(maxSaturationSlider.value);
+            maxSaturationValueSpan.textContent = maxSaturation;
+            minLightness = parseInt(minLightnessSlider.value);
+            minLightnessValueSpan.textContent = minLightness;
+            maxLightness = parseInt(maxLightnessSlider.value);
+            maxLightnessValueSpan.textContent = maxLightness;
+
+            // Only update manual RGB values if auto cycle is off
+            if (!autoColorCycleEnabled) {
+                spriteColorR = parseInt(redSlider.value);
+                redValueSpan.textContent = spriteColorR;
+                spriteColorG = parseInt(greenSlider.value);
+                greenValueSpan.textContent = spriteColorG;
+                spriteColorB = parseInt(blueSlider.value);
+                blueValueSpan.textContent = spriteColorB;
+            }
+        }
+
+        // Function to toggle auto color cycle mode
+        function toggleAutoColorCycle() {
+            autoColorCycleEnabled = !autoColorCycleEnabled;
+            // Enable/disable RGB sliders based on autoColorCycleEnabled state
+            redSlider.disabled = autoColorCycleEnabled;
+            greenSlider.disabled = autoColorCycleEnabled;
+            blueSlider.disabled = autoColorCycleEnabled;
+
+            // Update button text
+            autoColorCycleButton.textContent = autoColorCycleEnabled ? 'Turn Off Auto Color' : 'Turn On Auto Color';
+
+            if (autoColorCycleEnabled) {
+                showMessage("Auto Color Cycle ON!", 1500);
+                // When turning on, immediately set a new target for saturation/lightness
+                targetSaturation = Math.random() * (maxSaturation - minSaturation) + minSaturation;
+                targetLightness = Math.random() * (maxLightness - minLightness) + minLightness;
+            } else {
+                showMessage("Auto Color Cycle OFF. Manual color control enabled.", 2000);
+                // When turning off, set current sprite color to the current slider values
+                spriteColorR = parseInt(redSlider.value);
+                spriteColorG = parseInt(greenSlider.value);
+                spriteColorB = parseInt(blueSlider.value);
+            }
+        }
+
+        // Add event listeners for sliders
+        densitySlider.addEventListener('input', updateSliderValues);
+        lifetimeSlider.addEventListener('input', updateSliderValues);
+        sizeSlider.addEventListener('input', updateSliderValues);
+        emissionSpeedSlider.addEventListener('input', updateSliderValues);
+        windSlider.addEventListener('input', updateSliderValues);
+        turbulenceSlider.addEventListener('input', updateSliderValues);
+        emissionAngleSlider.addEventListener('input', updateSliderValues);
+        emissionSpreadSlider.addEventListener('input', updateSliderValues);
+
+        // Add event listeners for color sliders (only update if not in auto mode)
+        redSlider.addEventListener('input', updateSliderValues);
+        greenSlider.addEventListener('input', updateSliderValues);
+        blueSlider.addEventListener('input', updateSliderValues);
+
+        // Add event listeners for new auto color cycle sliders
+        colorCycleSpeedSlider.addEventListener('input', updateSliderValues);
+        minSaturationSlider.addEventListener('input', updateSliderValues);
+        maxSaturationSlider.addEventListener('input', updateSliderValues);
+        minLightnessSlider.addEventListener('input', updateSliderValues);
+        maxLightnessSlider.addEventListener('input', updateSliderValues);
+
+        // Add event listener for auto color cycle button
+        autoColorCycleButton.addEventListener('click', toggleAutoColorCycle);
+
+        // Initial update of slider values
+        updateSliderValues();
+
+        // Reset function
+        function resetSprites() {
+            particles = []; // Clear all particles
+            // Reset sliders to default values
+            densitySlider.value = 1.0;
+            lifetimeSlider.value = 7000;
+            sizeSlider.value = 10;
+            emissionSpeedSlider.value = 0.05;
+            windSlider.value = 0.0;
+            turbulenceSlider.value = 0.5;
+            emissionAngleSlider.value = 270;
+            emissionSpreadSlider.value = 15;
+            redSlider.value = 255;
+            greenSlider.value = 255;
+            blueSlider.value = 255;
+
+            // Reset auto color cycle settings
+            autoColorCycleEnabled = false;
+            autoColorCycleButton.textContent = 'Turn On Auto Color';
+            redSlider.disabled = false;
+            greenSlider.disabled = false;
+            blueSlider.disabled = false;
+            currentHue = Math.random() * 360; // Reset hue to random
+            currentSaturation = (Math.random() * (maxSaturation - minSaturation) + minSaturation);
+            targetSaturation = currentSaturation;
+            currentLightness = (Math.random() * (maxLightness - minLightness) + minLightness);
+            targetLightness = currentLightness;
+
+            colorCycleSpeedSlider.value = 0.01; // Updated default
+            minSaturationSlider.value = 50;
+            maxSaturationSlider.value = 100;
+            minLightnessSlider.value = 40;
+            maxLightnessSlider.value = 60;
+
+            updateSliderValues(); // Update UI
+            showMessage("Sprites reset!", 1500);
+        }
+
+        // Add event listener for reset button
+        resetButton.addEventListener('click', resetSprites);
+
+        // Mouse/Touch interaction: change sprite source
+        let isMouseDown = false;
+        canvas.addEventListener('mousedown', (e) => {
+            isMouseDown = true;
+            const rect = canvas.getBoundingClientRect();
+            spriteSourceX = e.clientX - rect.left;
+            spriteSourceY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isMouseDown) {
+                const rect = canvas.getBoundingClientRect();
+                spriteSourceX = e.clientX - rect.left;
+                spriteSourceY = e.clientY - rect.top;
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        // Touch events for mobile
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // Prevent scrolling
+            const rect = canvas.getBoundingClientRect();
+            spriteSourceX = e.touches[0].clientX - rect.left;
+            spriteSourceY = e.touches[0].clientY - rect.top;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault(); // Prevent scrolling
+            const rect = canvas.getBoundingClientRect();
+            spriteSourceX = e.touches[0].clientX - rect.left;
+            spriteSourceY = e.touches[0].clientY - rect.top;
+        });
+
+        canvas.addEventListener('touchend', () => {
+            // No specific action needed on touchend for continuous source
+        });
+
+
+        let lastTime = 0;
+        // Animation loop
+        function animate(currentTime) {
+            let deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            // Cap deltaTime to prevent erratic behavior when tab is inactive or frame rate drops significantly
+            if (deltaTime > 100) { // Max 100ms per frame (equivalent to min 10 FPS)
+                deltaTime = 100;
+            }
+            // Ensure deltaTime is not negative (shouldn't happen with requestAnimationFrame but good practice)
+            if (deltaTime < 0) {
+                deltaTime = 0;
+            }
+
+            // Update sprite color if auto cycle is enabled
+            if (autoColorCycleEnabled) {
+                // Hue cycling (continuous)
+                currentHue = (currentHue + colorCycleSpeed * deltaTime / 1000) % 360;
+                // Ensure hue stays within 0-359 range
+                if (currentHue < 0) currentHue += 360;
+
+                // Smoothly interpolate saturation and lightness
+                const saturationDiff = targetSaturation - currentSaturation;
+                const lightnessDiff = targetLightness - currentLightness;
+
+                currentSaturation += saturationDiff * COLOR_INTERPOLATION_FACTOR * deltaTime;
+                currentLightness += lightnessDiff * COLOR_INTERPOLATION_FACTOR * deltaTime;
+
+                // If current saturation is close to target saturation, pick a new target
+                if (Math.abs(saturationDiff) < 0.5) { // Threshold for "close enough"
+                    targetSaturation = Math.random() * (maxSaturation - minSaturation) + minSaturation;
+                }
+                // If current lightness is close to target lightness, pick a new target
+                if (Math.abs(lightnessDiff) < 0.5) {
+                    targetLightness = Math.random() * (maxLightness - minLightness) + minLightness;
+                }
+
+                const rgb = hslToRgb(currentHue, currentSaturation / 100, currentLightness / 100);
+                spriteColorR = rgb[0];
+                spriteColorG = rgb[1];
+                spriteColorB = rgb[2];
+
+                // Update RGB sliders and their display spans in real-time
+                redSlider.value = spriteColorR;
+                redValueSpan.textContent = spriteColorR;
+                greenSlider.value = spriteColorG;
+                greenValueSpan.textContent = spriteColorG;
+                blueSlider.value = spriteColorB;
+                blueValueSpan.textContent = spriteColorB;
+            }
+
+            // Clear canvas with a semi-transparent black to create a fading trail effect
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'; // Adjust alpha for desired trail length
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            // Generate new particles based on density
+            for (let i = 0; i < spriteDensity; i++) {
+                particles.push(new Particle(
+                    spriteSourceX, // Source X
+                    spriteSourceY, // Source Y
+                    spriteColorR, spriteColorG, spriteColorB,
+                    initialParticleSize,
+                    emissionSpeed, // Pass emission speed
+                    particleLifetime,
+                    emissionAngle, // Pass emission angle
+                    emissionSpread // Pass emission spread
+                ));
+            }
+
+            // Update and draw particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.update(deltaTime, windStrength, turbulence);
+                p.draw();
+
+                // Remove dead particles
+                if (p.life <= 0 || p.y < -p.size || p.x < -p.size || p.x > canvasWidth + p.size) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Handle canvas resizing
+        function resizeCanvas() {
+            canvasWidth = window.innerWidth * 0.9; // 90% of window width
+            canvasHeight = window.innerHeight * 0.6; // 60% of window height
+            if (canvasWidth > 800) canvasWidth = 800; // Max width
+            if (canvasHeight > 600) canvasHeight = 600; // Max height
+
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+
+            // Adjust sprite source if it was previously at the bottom
+            if (spriteSourceY > canvasHeight - 50) {
+                spriteSourceY = canvasHeight;
+            }
+            // If the source was moved by user, keep its relative position
+            // Or just reset to bottom center if it was default
+            if (!isMouseDown) { // Only reset if user hasn't actively set a source
+                spriteSourceX = canvasWidth / 2;
+                spriteSourceY = canvasHeight;
+            }
+        }
+
+        // Initial resize and add event listener
+        window.addEventListener('resize', resizeCanvas);
+
+        // Start the animation on window load
+        window.onload = function () {
+            resizeCanvas(); // Set initial size
+            requestAnimationFrame(animate);
+            showMessage("Click or touch the canvas to move the sprite source!", 3000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Virtual Art Installation</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: radial-gradient(circle, #ffe0f0, #a0e0ff); }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/build/dat.gui.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tone@14.8.39/build/Tone.min.js"></script>
+
+  <script>
+    // Scene setup
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Particle system
+    const particleCount = 1000;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      positions[i3] = (Math.random() - 0.5) * 10;
+      positions[i3 + 1] = (Math.random() - 0.5) * 10;
+      positions[i3 + 2] = (Math.random() - 0.5) * 10;
+
+      colors[i3] = Math.random();
+      colors[i3 + 1] = Math.random();
+      colors[i3 + 2] = Math.random();
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({ size: 0.1, vertexColors: true });
+    const particles = new THREE.Points(geometry, material);
+    scene.add(particles);
+
+    // Tone.js synth
+    const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+    synth.set({ volume: -10 });
+
+    // GUI controls
+    const params = {
+      swirl: 0.01,
+      colorShift: 0.01,
+      playSound: true
+    };
+
+    const gui = new dat.GUI();
+    gui.add(params, 'swirl', 0, 0.1).name('Swirl Speed');
+    gui.add(params, 'colorShift', 0, 0.1).name('Color Shift');
+    gui.add(params, 'playSound').name('Sound On/Off');
+
+    // Animation loop
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const positions = geometry.attributes.position.array;
+      const colors = geometry.attributes.color.array;
+
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+        const x = positions[i3];
+        const y = positions[i3 + 1];
+
+        // Swirl motion
+        positions[i3] = x * Math.cos(params.swirl) - y * Math.sin(params.swirl);
+        positions[i3 + 1] = x * Math.sin(params.swirl) + y * Math.cos(params.swirl);
+
+        // Color shift
+        colors[i3] = (colors[i3] + params.colorShift) % 1;
+        colors[i3 + 1] = (colors[i3 + 1] + params.colorShift) % 1;
+        colors[i3 + 2] = (colors[i3 + 2] + params.colorShift) % 1;
+      }
+
+      geometry.attributes.position.needsUpdate = true;
+      geometry.attributes.color.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Mouse interaction
+    window.addEventListener('mousemove', (e) => {
+      const x = e.clientX / window.innerWidth;
+      const y = e.clientY / window.innerHeight;
+
+      if (params.playSound) {
+        const freq = 200 + x * 800;
+        const vol = y;
+        synth.triggerAttackRelease(freq, '8n');
+      }
+    });
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

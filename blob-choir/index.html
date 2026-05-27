@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blob Choir v2.2</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.2.4/pixi.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.39/Tone.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.9/dat.gui.min.js"></script>
+  <script>
+    const app = new PIXI.Application({ backgroundColor: 0x111111, resizeTo: window });
+    document.body.appendChild(app.view);
+
+    const settings = { expressionMode: "Cartoonish" };
+    const gui = new dat.GUI();
+    gui.add(settings, "expressionMode", ["Cartoonish", "Abstract"]);
+
+    const blobCount = 6;
+    const blobs = [];
+    const synths = [];
+    const baseNotes = ["C4", "D4", "E4", "G4", "A4", "B4"];
+    const chords = {
+      major: [0, 4, 7],
+      minor: [0, 3, 7],
+      sus: [0, 5, 7]
+    };
+
+    let micVolume = 0;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+      const audioCtx = new AudioContext();
+      const mic = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      mic.connect(analyser);
+
+      function updateMicVolume() {
+        analyser.getByteFrequencyData(dataArray);
+        micVolume = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+        requestAnimationFrame(updateMicVolume);
+      }
+      updateMicVolume();
+    });
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function createFace(container, mode) {
+      if (container.face) container.removeChild(container.face);
+      const face = new PIXI.Container();
+
+      if (mode === "Cartoonish") {
+        const eyeL = new PIXI.Graphics();
+        eyeL.beginFill(0xffffff).drawCircle(-15, -10, 8).endFill();
+        eyeL.beginFill(0x000000).drawCircle(-15, -10, 3).endFill();
+
+        const eyeR = new PIXI.Graphics();
+        eyeR.beginFill(0xffffff).drawCircle(15, -10, 8).endFill();
+        eyeR.beginFill(0x000000).drawCircle(15, -10, 3).endFill();
+
+        const mouth = new PIXI.Graphics();
+        mouth.beginFill(0xff3366).drawEllipse(0, 15, 20, 8).endFill();
+
+        face.addChild(eyeL, eyeR, mouth);
+      } else {
+        const spiral = new PIXI.Graphics();
+        spiral.lineStyle(2, 0xffffff);
+        for (let i = 0; i < 20; i++) {
+          spiral.drawCircle(0, 0, i * 2);
+        }
+        face.addChild(spiral);
+      }
+
+      container.addChild(face);
+      container.face = face;
+    }
+
+    for (let i = 0; i < blobCount; i++) {
+      const radius = 60 + Math.random() * 30;
+      const color = PIXI.utils.rgb2hex([Math.random(), Math.random(), Math.random()]);
+
+      const container = new PIXI.Container();
+      container.x = Math.random() * app.screen.width;
+      container.y = Math.random() * app.screen.height;
+      container.interactive = true;
+      container.buttonMode = true;
+
+      const circle = new PIXI.Graphics();
+      circle.beginFill(color).drawCircle(0, 0, radius).endFill();
+      container.addChild(circle);
+
+      container.radius = radius;
+      container.noteIndex = i;
+      container.dragging = false;
+      container.originalY = container.y;
+      container.vx = 0;
+      container.vy = 0;
+      container.scaleTarget = 1;
+      container.lastMode = settings.expressionMode;
+
+      createFace(container, settings.expressionMode);
+
+      const reverb = new Tone.Reverb({ decay: 2, wet: 0.3 }).toDestination();
+      const delay = new Tone.FeedbackDelay("8n", 0.4).connect(reverb);
+      const synth = new Tone.Synth({
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.01, decay: 0.2, sustain: 0.6, release: 1 },
+        portamento: 0.1
+      }).connect(delay);
+      synths.push(synth);
+
+      container.on("pointerdown", (event) => {
+        container.dragging = true;
+        container.data = event.data;
+        container.dragOffset = container.data.getLocalPosition(container.parent);
+        container.originalY = container.y;
+        const note = baseNotes[container.noteIndex];
+        synth.triggerAttack(note);
+      });
+
+      container.on("pointerup", () => {
+        container.dragging = false;
+        synth.triggerRelease();
+      });
+
+      container.on("pointerupoutside", () => {
+        container.dragging = false;
+        synth.triggerRelease();
+      });
+
+      container.on("pointermove", () => {
+        if (container.dragging) {
+          const newPos = container.data.getLocalPosition(container.parent);
+          container.vx = (newPos.x - container.dragOffset.x + container.x - container.x) * 0.2;
+          container.vy = (newPos.y - container.dragOffset.y + container.y - container.y) * 0.2;
+
+          const dy = container.y - container.originalY;
+          const stretch = 1 + dy / 100;
+          container.scaleTarget = stretch;
+
+          const semitoneShift = Math.floor(dy / 20);
+          const baseMidi = Tone.Frequency(baseNotes[container.noteIndex]).toMidi();
+          const newNote = Tone.Frequency(baseMidi + semitoneShift, "midi").toNote();
+          synth.set({ oscillator: { type: "sine" } });
+          synth.triggerAttack(newNote);
+        }
+      });
+
+      app.stage.addChild(container);
+      blobs.push(container);
+    }
+
+    app.ticker.add(() => {
+      blobs.forEach((blob, i) => {
+        blob.x += blob.vx;
+        blob.y += blob.vy;
+        blob.vx *= 0.8;
+        blob.vy *= 0.8;
+
+        const pulse = 1 + micVolume / 100;
+        blob.scale.x = lerp(blob.scale.x, blob.scaleTarget * pulse, 0.05);
+        blob.scale.y = lerp(blob.scale.y, blob.scaleTarget * pulse, 0.05);
+
+        if (settings.expressionMode === "Cartoonish") {
+          blob.face.children.forEach(part => {
+            part.y = Math.sin(performance.now() / 200 + i) * 2;
+          });
+        } else {
+          blob.face.rotation += 0.01;
+        }
+
+        for (let j = i + 1; j < blobs.length; j++) {
+          const b2 = blobs[j];
+          const dx = blob.x - b2.x;
+          const dy = blob.y - b2.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < blob.radius + b2.radius - 10) {
+            const root = baseNotes[blob.noteIndex];
+            const chordType = ["major", "minor", "sus"][Math.floor(Math.random() * 3)];
+            const chord = chords[chordType].map(semi => Tone.Frequency(Tone.Frequency(root).toMidi() + semi, "midi").toNote());
+            chord.forEach(note => synths[i].triggerAttackRelease(note, "8n"));
+            blob.scaleTarget = 1.3;
+            b2.scaleTarget = 1.3;
+            setTimeout(() => {
+              blob.scaleTarget = 1;
+              b2.scaleTarget = 1;
+            }, 200);
+          }
+        }
+
+        if (blob.lastMode !== settings.expressionMode) {
+          createFace(blob, settings.expressionMode);
+          blob.lastMode = settings.expressionMode;
+        }
+      });
+    });
+
+    window.addEventListener("click", async () => {
+      await Tone.start();
+      console.log("Audio started");
+    });
+  </script>
+</body>
+</html>

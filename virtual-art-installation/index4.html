@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Virtual Art Installation</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; }
+    canvas { display: block; position: absolute; top: 0; left: 0; }
+    #faceCanvas { z-index: 0; }
+    #threeCanvas { z-index: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="faceCanvas"></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/build/dat.gui.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tone@14.8.39/build/Tone.min.js"></script>
+
+  <script>
+    // Face canvas setup
+    const faceCanvas = document.getElementById('faceCanvas');
+    const faceCtx = faceCanvas.getContext('2d');
+    function resizeCanvas() {
+      faceCanvas.width = window.innerWidth;
+      faceCanvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // Emotion state
+    let emotion = 'neutral'; // 'happy', 'excited', 'concerned'
+
+    function drawFace() {
+      const w = faceCanvas.width;
+      const h = faceCanvas.height;
+      faceCtx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2;
+
+      // Head shape
+      faceCtx.beginPath();
+      faceCtx.fillStyle = 'rgba(255,255,255,0.03)';
+      faceCtx.ellipse(cx, cy, 200, 250, 0, 0, Math.PI * 2);
+      faceCtx.fill();
+
+      // Eyes
+      const eyeOffsetX = 70;
+      const eyeOffsetY = 50;
+      const eyeSize = emotion === 'excited' ? 30 : emotion === 'concerned' ? 10 : 20;
+      faceCtx.fillStyle = 'rgba(255,255,255,0.1)';
+      faceCtx.beginPath();
+      faceCtx.ellipse(cx - eyeOffsetX, cy - eyeOffsetY, eyeSize, eyeSize, 0, 0, Math.PI * 2);
+      faceCtx.ellipse(cx + eyeOffsetX, cy - eyeOffsetY, eyeSize, eyeSize, 0, 0, Math.PI * 2);
+      faceCtx.fill();
+
+      // Mouth
+      faceCtx.beginPath();
+      faceCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+      faceCtx.lineWidth = 4;
+      if (emotion === 'happy') {
+        faceCtx.moveTo(cx - 50, cy + 60);
+        faceCtx.quadraticCurveTo(cx, cy + 100, cx + 50, cy + 60);
+      } else if (emotion === 'concerned') {
+        faceCtx.moveTo(cx - 50, cy + 80);
+        faceCtx.quadraticCurveTo(cx, cy + 40, cx + 50, cy + 80);
+      } else if (emotion === 'excited') {
+        faceCtx.arc(cx, cy + 70, 40, 0, Math.PI, false);
+      } else {
+        faceCtx.moveTo(cx - 40, cy + 70);
+        faceCtx.lineTo(cx + 40, cy + 70);
+      }
+      faceCtx.stroke();
+    }
+
+    setInterval(drawFace, 1000);
+
+    // Three.js setup
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.domElement.id = 'threeCanvas';
+    document.body.appendChild(renderer.domElement);
+
+    const particleCount = 1000;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const swirlVectors = [];
+
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      positions[i3] = (Math.random() - 0.5) * 10;
+      positions[i3 + 1] = (Math.random() - 0.5) * 10;
+      positions[i3 + 2] = (Math.random() - 0.5) * 10;
+
+      colors[i3] = Math.random();
+      colors[i3 + 1] = Math.random();
+      colors[i3 + 2] = Math.random();
+
+      swirlVectors.push({
+        angle: Math.random() * 0.02,
+        direction: Math.random() > 0.5 ? 1 : -1
+      });
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+      size: 0.15,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const particles = new THREE.Points(geometry, material);
+    scene.add(particles);
+
+    const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+    synth.set({ volume: -8 });
+
+    const params = {
+      colorShift: 0.01,
+      dragDistort: 0.5,
+      playSound: true,
+      interactionRadius: 1.5,
+      theme: 'ambient'
+    };
+
+    const gui = new dat.GUI();
+    gui.add(params, 'colorShift', 0, 0.1).name('Color Shift');
+    gui.add(params, 'dragDistort', 0, 2).name('Drag Distortion');
+    gui.add(params, 'interactionRadius', 0.5, 5).name('Interaction Radius');
+    gui.add(params, 'theme', ['ambient', 'psychedelic']).name('Smoke Theme');
+    gui.add(params, 'playSound').name('Sound On/Off');
+
+    let isDragging = false;
+    let lastX = 0, lastY = 0;
+    const activeNotes = new Set();
+
+    window.addEventListener('mousedown', async (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      await Tone.start();
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+      activeNotes.forEach(note => synth.triggerRelease(note));
+      activeNotes.clear();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      const dragForce = Math.sqrt(dx * dx + dy * dy) * 0.01 * params.dragDistort;
+
+      const mouse = new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(mouse, camera);
+
+      const positions = geometry.attributes.position.array;
+      const colors = geometry.attributes.color.array;
+
+      let interactionCount = 0;
+
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+        const pos = new THREE.Vector3(positions[i3], positions[i3 + 1], positions[i3 + 2]);
+        const distance = raycaster.ray.distanceToPoint(pos);
+
+        if (distance < params.interactionRadius) {
+          interactionCount++;
+
+          positions[i3] += (Math.random() - 0.5) * dragForce;
+          positions[i3 + 1] += (Math.random() - 0.5) * dragForce;
+          positions[i3 + 2] += (Math.random() - 0.5) * dragForce;
+
+          colors[i3] = Math.min(colors[i3] + dragForce * 0.1, 1);
+          colors[i3 + 1] = Math.min(colors[i3 + 1] + dragForce * 0.1, 1);
+          colors[i3 + 2] = Math.min(colors[i3 + 2] + dragForce * 0.1, 1);
+
+          if (params.playSound) {
+            const pitch = 200 + dragForce * 800 + i % 50;
+            const note = Tone.Frequency(pitch, "hz").toNote();
+            if (!activeNotes.has(note)) {
+              const envelope = params.theme === 'ambient'
+                ? { attack: 0.5, release: 2 }
+                : { attack: 0.05, release: 0.5 };
+              synth.set({ envelope });
+              synth.triggerAttack(note);
+              activeNotes.add(note);
+            }
+          }
+        }
+      }
+
+      geometry.attributes.position.needsUpdate = true;
+      geometry.attributes.color.needsUpdate = true;
+
+      // Update emotion based on interaction intensity
+      if (interactionCount > 50) {
+        emotion = params.theme === 'psychedelic' ? 'excited' : 'happy';
+      } else if (interactionCount > 10) {
+        emotion = 'neutral';
+      } else {
+        emotion = 'concerned';
+      }
+    });
+
+    // Animation loop
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const positions = geometry.attributes.position.array;
+      const colors = geometry.attributes.color.array;
+
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+        const x = positions[i3];
+        const y = positions[i3 + 1];
+        const swirl = swirlVectors[i];
+
+        const angle = swirl.angle * swirl.direction;
+        positions[i3] = x * Math.cos(angle) - y * Math.sin(angle);
+        positions[i3 + 1] = x * Math.sin(angle) + y * Math.cos(angle);
+
+        colors[i3] = (colors[i3] + params.colorShift) % 1;
+        colors[i3 + 1] = (colors[i3 + 1] + params.colorShift) % 1;
+        colors[i3 + 2] = (colors[i3 + 2] + params.colorShift) % 1;
+      }
+
+      geometry.attributes.position.needsUpdate = true;
+      geometry.attributes.color.needsUpdate = true;
+
+      const fade = params.theme === 'ambient' ? 0.05 : 0.2;
+      renderer.setClearColor(0x000000, fade);
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeCanvas();
+    });
+  </script>
+</body>
+</html>

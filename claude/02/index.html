@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ms. Pac-Man</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="build-switcher" class="switcher">
+        <a href="./index.html" class="active">Main build</a>
+        <a href="./baseline/index.html">Stable baseline</a>
+    </div>
+    <h1>Ms. Pac-Man</h1>
+    <div id="ui-container">
+        <div>Score: <span id="score">0</span></div>
+        <div>Lives: <span id="lives">3</span></div>
+    </div>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="message-main"></div>
+        <div id="message-bottom"></div>
+    </div>
+    <div id="key-display">
+        <div class="key-group">
+            <div class="key" id="key-w">W</div>
+            <div class="key-row">
+                <div class="key" id="key-a">A</div>
+                <div class="key" id="key-s">S</div>
+                <div class="key" id="key-d">D</div>
+            </div>
+        </div>
+        <div class="key-group">
+            <div class="key" id="key-arrowup">↑</div>
+            <div class="key-row">
+                <div class="key" id="key-arrowleft">←</div>
+                <div class="key" id="key-arrowdown">↓</div>
+                <div class="key" id="key-arrowright">→</div>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

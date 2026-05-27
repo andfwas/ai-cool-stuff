@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="scoreboard">
+        <div class="score p1" id="player1-score">0</div>
+        <div class="score" id="player2-score">0</div>
+    </div>
+    <div class="controls">
+        <div class="game-info">
+            <div id="game-state"></div>
+        </div>
+    </div>
+    <div id="winner"></div>
+    <canvas id="pongCanvas"></canvas>
+    <div class="score-setting">
+        <label>Let's Play To:</label>
+        <input type="number" id="winning-score" value="10" min="1">
+        <!-- <span id="winning-score-value">10</span> -->
+    </div>
+    <div class="difficulty-setting">
+        <label>Difficulty:</label>
+        <select id="difficulty">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+            <option value="expert">Expert</option>
+        </select>
+    </div>
+    <div class="instructions">Player 1: W/S keys OR Mouse | SHIFT: Pause/Resume</div>
+
+    <script src="pong.js"></script>
+</body>
+</html>

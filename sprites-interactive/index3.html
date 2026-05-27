@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPU-Accelerated Fluid Smoke Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior: none;
+            margin: 0;
+            background-color: #000;
+        }
+        canvas {
+            display: block;
+            background: #000;
+            cursor: pointer;
+        }
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #f3f4f6;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 320px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        .control-panel h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+        }
+        .control-group { margin-bottom: 15px; }
+        .control-group label { display: block; margin-bottom: 8px; font-weight: 500; color: #d1d5db; }
+        .control-group input[type="range"] { width: 100%; -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+        .control-group input[type="range"]::-webkit-slider-runnable-track { background: #374151; height: 6px; border-radius: 3px; }
+        .control-group input[type="range"]::-moz-range-track { background: #374151; height: 6px; border-radius: 3px; }
+        .control-group input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; margin-top: -5px; background-color: #3b82f6; height: 16px; width: 16px; border-radius: 50%; border: 2px solid #fff; }
+        .control-group input[type="range"]::-moz-range-thumb { background-color: #3b82f6; height: 16px; width: 16px; border-radius: 50%; border: 2px solid #fff; }
+        .control-group .value-display { display: inline-block; margin-left: 10px; color: #9ca3af; }
+        .control-group input[type="color"] { -webkit-appearance: none; -moz-appearance: none; appearance: none; width: 100%; height: 40px; background-color: transparent; border: 1px solid #4b5563; border-radius: 8px; cursor: pointer; }
+        .control-group input[type="color"]::-webkit-color-swatch { border-radius: 6px; border: none; }
+        .control-group input[type="color"]::-moz-color-swatch { border-radius: 6px; border: none; }
+        .control-group button {
+            width: 100%;
+            padding: 10px;
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .control-group button:hover { background-color: #2563eb; }
+        .control-group button.paused { background-color: #ef4444; }
+        .control-group button.paused:hover { background-color: #dc2626; }
+
+        .info-box { position: absolute; bottom: 20px; right: 20px; background-color: rgba(17, 24, 39, 0.8); backdrop-filter: blur(10px); color: #d1d5db; padding: 15px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); font-size: 0.9rem; text-align: center; z-index: 10; }
+    </style>
+</head>
+<body class="bg-black overflow-hidden">
+
+    <canvas id="glCanvas"></canvas>
+
+    <div class="control-panel">
+        <h2>GPU Fluid Controls</h2>
+        
+        <div class="control-group">
+            <label for="density">Density</label>
+            <input type="range" id="density" min="0.5" max="2.0" value="1.0" step="0.01">
+            <span class="value-display" id="densityValue">1.00</span>
+        </div>
+
+        <div class="control-group">
+            <label for="dissipation">Dissipation</label>
+            <input type="range" id="dissipation" min="0.95" max="1.0" value="0.98" step="0.001">
+            <span class="value-display" id="dissipationValue">0.980</span>
+        </div>
+        
+        <div class="control-group">
+            <label for="viscosity">Viscosity</label>
+            <input type="range" id="viscosity" min="0" max="1" value="0.3" step="0.01">
+            <span class="value-display" id="viscosityValue">0.30</span>
+        </div>
+
+        <div class="control-group">
+            <label for="gravity">Gravity (Y)</label>
+            <input type="range" id="gravity" min="-1" max="1" value="-0.2" step="0.01">
+            <span class="value-display" id="gravityValue">-0.20</span>
+        </div>
+
+        <div class="control-group">
+            <label for="wind">Wind (X)</label>
+            <input type="range" id="wind" min="-1" max="1" value="0" step="0.01">
+            <span class="value-display" id="windValue">0.00</span>
+        </div>
+
+        <div class="control-group">
+            <label for="color">Smoke Color</label>
+            <input type="color" id="color" value="#ffffff">
+        </div>
+
+        <div class="control-group">
+            <button id="simToggleButton">Stop Simulation</button>
+        </div>
+    </div>
+
+    <div class="info-box">
+        <p>Move your mouse or touch the screen to stir the fluid.</p>
+    </div>
+
+    <!-- GLSL SHADER CODE -->
+    <script id="baseVertexShader" type="x-shader/x-vertex">
+        // This simple vertex shader just passes the position and texture coordinates through.
+        precision highp float;
+        attribute vec2 a_position;
+        varying vec2 v_texCoord;
+        void main() {
+            v_texCoord = a_position * 0.5 + 0.5;
+            gl_Position = vec4(a_position, 0.0, 1.0);
+        }
+    </script>
+
+    <script id="clearShader" type="x-shader/x-fragment">
+        // Clears the screen to a specific value.
+        precision mediump float;
+        uniform float u_value;
+        void main() {
+            gl_FragColor = vec4(vec3(u_value), 1.0);
+        }
+    </script>
+
+    <script id="splatShader" type="x-shader/x-fragment">
+        // "Splats" or adds density/color to a specific point.
+        precision highp float;
+        varying vec2 v_texCoord;
+        uniform sampler2D u_target;
+        uniform float u_aspectRatio;
+        uniform vec3 u_color;
+        uniform vec2 u_point;
+        uniform float u_radius;
+        void main() {
+            vec2 p = v_texCoord - u_point.xy;
+            p.x *= u_aspectRatio;
+            vec3 splat = exp(-dot(p, p) / u_radius) * u_color;
+            vec3 base = texture2D(u_target, v_texCoord).xyz;
+            gl_FragColor = vec4(base + splat, 1.0);
+        }
+    </script>
+    
+    <script id="advectShader" type="x-shader/x-fragment">
+        // Moves quantities (like density or velocity) along the velocity field.
+        precision highp float;
+        varying vec2 v_texCoord;
+        uniform sampler2D u_velocity;
+        uniform sampler2D u_source;
+        uniform vec2 u_texelSize;
+        uniform float u_dt;
+        uniform float u_dissipation;
+        void main() {
+            vec2 pos = v_texCoord - u_dt * texture2D(u_velocity, v_texCoord).xy * u_texelSize;
+            gl_FragColor = u_dissipation * texture2D(u_source, pos);
+        }
+    </script>
+
+    <script id="divergenceShader" type="x-shader/x-fragment">
+        // Calculates the divergence of the velocity field, a measure of how much is flowing out of a point.
+        precision mediump float;
+        varying vec2 v_texCoord;
+        uniform sampler2D u_velocity;
+        uniform vec2 u_texelSize;
+        void main () {
+            float L = texture2D(u_velocity, v_texCoord - vec2(u_texelSize.x, 0.0)).x;
+            float R = texture2D(u_velocity, v_texCoord + vec2(u_texelSize.x, 0.0)).x;
+            float B = texture2D(u_velocity, v_texCoord - vec2(0.0, u_texelSize.y)).y;
+            float T = texture2D(u_velocity, v_texCoord + vec2(0.0, u_texelSize.y)).y;
+            gl_FragColor = vec4(0.5 * (R - L + T - B), 0.0, 0.0, 1.0);
+        }
+    </script>
+
+    <script id="jacobiShader" type="x-shader/x-fragment">
+        // Iteratively solves for the pressure field using the Jacobi method.
+        precision mediump float;
+        varying vec2 v_texCoord;
+        uniform sampler2D u_pressure;
+        uniform sampler2D u_divergence;
+        uniform vec2 u_texelSize;
+        uniform float u_alpha;
+        uniform float u_reciprocalBeta;
+        void main () {
+            float L = texture2D(u_pressure, v_texCoord - vec2(u_texelSize.x, 0.0)).x;
+            float R = texture2D(u_pressure, v_texCoord + vec2(u_texelSize.x, 0.0)).x;
+            float B = texture2D(u_pressure, v_texCoord - vec2(0.0, u_texelSize.y)).x;
+            float T = texture2D(u_pressure, v_texCoord + vec2(0.0, u_texelSize.y)).x;
+            float b = texture2D(u_divergence, v_texCoord).x;
+            gl_FragColor = vec4((L + R + B + T + u_alpha * b) * u_reciprocalBeta, 0.0, 0.0, 1.0);
+        }
+    </script>
+
+    <script id="gradientSubtractShader" type="x-shader/x-fragment">
+        // Subtracts the pressure gradient from the velocity field to make it divergence-free.
+        precision mediump float;
+        varying vec2 v_texCoord;
+        uniform sampler2D u_pressure;
+        uniform sampler2D u_velocity;
+        uniform vec2 u_texelSize;
+        void main () {
+            float L = texture2D(u_pressure, v_texCoord - vec2(u_texelSize.x, 0.0)).x;
+            float R = texture2D(u_pressure, v_texCoord + vec2(u_texelSize.x, 0.0)).x;
+            float B = texture2D(u_pressure, v_texCoord - vec2(0.0, u_texelSize.y)).x;
+            float T = texture2D(u_pressure, v_texCoord + vec2(0.0, u_texelSize.y)).x;
+            vec2 grad = 0.5 * vec2(R - L, T - B);
+            vec2 vel = texture2D(u_velocity, v_texCoord).xy;
+            gl_FragColor = vec4(vel - grad, 0.0, 1.0);
+        }
+    </script>
+    
+    <script id="displayShader" type="x-shader/x-fragment">
+        // Renders the final density (or any other quantity) to the screen.
+        precision highp float;
+        varying vec2 v_texCoord;
+        uniform sampler2D u_texture;
+        uniform vec3 u_color;
+        void main() {
+            vec3 C = texture2D(u_texture, v_texCoord).rgb;
+            float a = max(C.r, max(C.g, C.b));
+            gl_FragColor = vec4(u_color * a, a);
+        }
+    </script>
+
+    <script>
+        // --- Main Application Logic ---
+        const canvas = document.getElementById('glCanvas');
+        const gl = canvas.getContext('webgl');
+
+        if (!gl) {
+            alert('WebGL not supported!');
+        }
+
+        // --- Global State ---
+        let isSimulating = true;
+        const simResolution = 256;
+        const dyeResolution = 1024;
+        let lastTime = Date.now();
+        let color = [1.0, 1.0, 1.0];
+
+        const pointers = [{ id: -1, x: 0, y: 0, dx: 0, dy: 0, down: false }];
+
+        // --- Control Variables ---
+        const config = {
+            DENSITY: 1.0,
+            DISSIPATION: 0.98,
+            VISCOSITY: 0.3,
+            GRAVITY_Y: -0.2,
+            WIND_X: 0.0,
+        };
+
+        // --- WebGL Helper Functions ---
+        function createShader(type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                console.error("Error compiling shader:", gl.getShaderInfoLog(shader));
+                gl.deleteShader(shader);
+                return null;
+            }
+            return shader;
+        }
+
+        function createProgram(vertexShader, fragmentShader) {
+            const program = gl.createProgram();
+            gl.attachShader(program, vertexShader);
+            gl.attachShader(program, fragmentShader);
+            gl.linkProgram(program);
+            if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+                console.error("Error linking program:", gl.getProgramInfoLog(program));
+                gl.deleteProgram(program);
+                return null;
+            }
+            return program;
+        }
+
+        // --- Framebuffer Object (FBO) Helper ---
+        // FBOs are used to render to textures instead of the screen.
+        // This is the core of GPU-based simulation, allowing us to pass the result of one simulation step
+        // as an input texture to the next step.
+        function createFBO(width, height, internalFormat, format, type, param) {
+            gl.activeTexture(gl.TEXTURE0);
+            let texture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, param);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, param);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, null);
+
+            let fbo = gl.createFramebuffer();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+            gl.viewport(0, 0, width, height);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            return { fbo, texture, width, height };
+        }
+
+        // --- Double FBO for Ping-Ponging ---
+        // We need two FBOs for quantities that are read from and written to in the same step
+        // to avoid race conditions. We read from `read` and write to `write`, then swap them.
+        function createDoubleFBO(width, height, internalFormat, format, type, param) {
+            let fbo1 = createFBO(width, height, internalFormat, format, type, param);
+            let fbo2 = createFBO(width, height, internalFormat, format, type, param);
+            return {
+                get read() { return fbo1; },
+                get write() { return fbo2; },
+                swap() {
+                    let temp = fbo1;
+                    fbo1 = fbo2;
+                    fbo2 = temp;
+                }
+            };
+        }
+
+        // --- Shader Programs ---
+        const baseVertexShader = createShader(gl.VERTEX_SHADER, document.getElementById('baseVertexShader').textContent);
+        const programs = {
+            clear: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('clearShader').textContent)),
+            splat: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('splatShader').textContent)),
+            advect: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('advectShader').textContent)),
+            divergence: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('divergenceShader').textContent)),
+            jacobi: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('jacobiShader').textContent)),
+            gradientSubtract: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('gradientSubtractShader').textContent)),
+            display: createProgram(baseVertexShader, createShader(gl.FRAGMENT_SHADER, document.getElementById('displayShader').textContent)),
+        };
+
+        // --- Vertex Buffer ---
+        const vertexBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+        const positionAttrib = gl.getAttribLocation(programs.splat, 'a_position'); // Use any program
+        gl.enableVertexAttribArray(positionAttrib);
+        gl.vertexAttribPointer(positionAttrib, 2, gl.FLOAT, false, 0, 0);
+        const indexBuffer = 

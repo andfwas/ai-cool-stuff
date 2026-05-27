@@ -1,0 +1,135 @@
+body {
+    background-color: #000;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 16px;
+}
+
+h1 {
+    color: #ff0; /* Yellow */
+    text-shadow: 2px 2px #f00; /* Red shadow for a classic arcade look */
+    margin-bottom: 10px;
+    font-size: 2.5rem;
+}
+
+#game-container {
+    position: relative;
+    width: 560px; /* COLS * TILE_SIZE */
+    height: 620px; /* ROWS * TILE_SIZE */
+}
+
+canvas {
+    background-color: #000;
+    border: 2px solid #0000FF; /* Blue border like the maze */
+    box-shadow: 0 0 15px #0000FF;
+}
+
+#ui-container {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    color: #fff;
+    font-size: 1.2rem;
+    margin-bottom: 10px;
+    position: absolute;
+    top: -35px; /* Position it above the canvas */
+}
+
+#message-main {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ff0; /* Yellow */
+    font-size: 2rem;
+    text-align: center;
+    text-shadow: 2px 2px #f00;
+    display: block; /* Initially visible for "READY!" */
+    width: 100%
+}
+
+#message-bottom {
+    position: absolute;
+    top: 85%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ff0; /* Yellow */
+    font-size: 1.2rem;
+    text-align: center;
+    text-shadow: 2px 2px #f00;
+    display: block; /* Initially visible for "READY!" */
+    width: 100%
+}
+
+#key-display {
+    display: flex;
+    justify-content: center;
+    gap: 50px;
+    margin-top: 20px;
+    padding: 10px;
+    background-color: #111;
+    border-radius: 5px;
+}
+
+.key-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.key-row {
+    display: flex;
+    gap: 5px;
+}
+
+.key {
+    width: 40px;
+    height: 40px;
+    line-height: 40px;
+    text-align: center;
+    border: 2px solid #555;
+    border-radius: 5px;
+    background-color: #333;
+    color: #fff;
+    font-size: 1.2rem;
+    margin: 2px;
+    transition: all 0.1s ease;
+}
+
+.key.active {
+    background-color: #ff0; /* Yellow */
+    color: #000;
+    border-color: #fff;
+    transform: scale(1.1);
+    box-shadow: 0 0 10px #ff0;
+}
+
+/* Build switcher */
+.switcher {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 8px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 6px 8px;
+    z-index: 10;
+}
+.switcher a {
+    color: #ccc;
+    text-decoration: none;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}
+.switcher a:hover { color: #fff; border-color: #555; }
+.switcher a.active { color: #000; background: #ff0; border-color: #fff; }

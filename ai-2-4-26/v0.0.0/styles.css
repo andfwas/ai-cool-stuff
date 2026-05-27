@@ -1,0 +1,215 @@
+html {
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    overflow: hidden;
+}
+
+body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    font-family: "Press Start 2P", system-ui;
+    font-weight: 400;
+    font-style: normal;
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
+}
+
+body::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: 
+        radial-gradient(circle at 20% 50%, rgba(255, 0, 255, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 50%, rgba(0, 255, 255, 0.1) 0%, transparent 50%);
+    pointer-events: none;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 100px;
+    margin-bottom: 20px;
+    z-index: 1;
+}
+
+.score {
+    font-size: 60px;
+    font-weight: 400;
+    text-shadow: 
+        0 0 10px #ff00ff,
+        0 0 20px #ff00ff,
+        0 0 40px #ff00ff,
+        0 0 80px #ff00ff;
+    color: #fff;
+    letter-spacing: 10px;
+}
+
+.score.p1 {
+    text-shadow: 
+        0 0 10px #00ffff,
+        0 0 20px #00ffff,
+        0 0 40px #00ffff,
+        0 0 80px #00ffff;
+}
+
+canvas {
+    border: 3px solid #fff;
+    box-shadow: 
+        0 0 10px #ff00ff,
+        0 0 20px #ff00ff,
+        inset 0 0 10px rgba(255, 0, 255, 0.1);
+    z-index: 1;
+}
+
+.instructions {
+    color: #fff;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 400;
+    text-shadow: 0 0 10px rgba(255, 0, 255, 0.8);
+    z-index: 1;
+    margin-top: 40px;
+    line-height: 1.5;
+}
+
+.controls {
+    margin-bottom: 20px;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.game-info {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+#game-state {
+    font-size: 18px;
+    font-weight: 400;
+    color: #00ffff;
+    text-shadow: 0 0 10px #00ffff;
+    margin-bottom: 5px;
+    line-height: 1.5;
+}
+
+#winner {
+    font-size: 6vw;
+    color: #ff00ff;
+    text-shadow: 0 0 30px #ff00ff, 0 0 60px #ff00ff;
+    font-weight: 400;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    text-align: center;
+    white-space: nowrap;
+    width: auto;
+    max-width: 80vw;
+}
+
+.buttons {
+    display: flex;
+    gap: 15px;
+}
+
+button {
+    padding: 10px 30px;
+    font-size: 12px;
+    font-weight: 400;
+    background: transparent;
+    color: #00ffff;
+    border: 2px solid #00ffff;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+}
+
+button:hover {
+    background: #00ffff;
+    color: #0f0c29;
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.8);
+}
+
+#restart-btn {
+    border-color: #ff00ff;
+    color: #ff00ff;
+    box-shadow: 0 0 10px rgba(255, 0, 255, 0.3);
+}
+
+#restart-btn:hover {
+    background: #ff00ff;
+    color: #0f0c29;
+    box-shadow: 0 0 20px rgba(255, 0, 255, 0.8);
+}
+
+#quit-btn {
+    border-color: #ff00ff;
+    color: #ff00ff;
+    box-shadow: 0 0 10px rgba(255, 0, 255, 0.3);
+}
+
+#quit-btn:hover {
+    background: #ff00ff;
+    color: #0f0c29;
+    box-shadow: 0 0 20px rgba(255, 0, 255, 0.8);
+}
+
+.score-setting {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 400;
+    margin-top: 30px;
+}
+
+#winning-score {
+    width: 40px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #00ffff;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 400;
+    font-family: "Press Start 2P", system-ui;
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.8);
+    padding: 0;
+    cursor: text;
+}
+
+#winning-score:hover {
+    background: rgba(0, 255, 255, 0.1);
+    border: 1px solid #00ffff;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    border-radius: 2px;
+}
+
+#winning-score:focus {
+    background: rgba(0, 255, 255, 0.15);
+    border: 1px solid #00ffff;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+    outline: none;
+    border-radius: 2px;
+}
+
+#winning-score:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}

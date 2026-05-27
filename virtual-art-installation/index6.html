@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blob Choir with Reactive Face</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: black;
+    }
+    canvas {
+      display: block;
+    }
+    #face {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40vw;
+      height: 40vw;
+      pointer-events: none;
+      transition: all 0.3s ease;
+    }
+    #eyes, #mouth {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+    #eyes {
+      top: 20%;
+    }
+    #mouth {
+      bottom: 20%;
+    }
+    .eye {
+      position: absolute;
+      width: 20%;
+      height: 20%;
+      background: white;
+      border-radius: 50%;
+      transition: all 0.2s ease;
+    }
+    .eye.left {
+      left: 25%;
+    }
+    .eye.right {
+      right: 25%;
+    }
+    .mouth-shape {
+      position: absolute;
+      width: 50%;
+      height: 20%;
+      left: 25%;
+      background: white;
+      border-radius: 50%;
+      transition: all 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="appCanvas"></canvas>
+  <div id="face">
+    <div id="eyes">
+      <div class="eye left"></div>
+      <div class="eye right"></div>
+    </div>
+    <div id="mouth">
+      <div class="mouth-shape"></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('appCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // Dummy app state (replace with your actual app logic)
+    let dragIntensity = 0;
+    let activeVoices = 0;
+    let theme = 'ambient';
+    let particleColor = [255, 255, 255];
+
+    // Face elements
+    const face = document.getElementById('face');
+    const eyes = document.querySelectorAll('.eye');
+    const mouth = document.querySelector('.mouth-shape');
+
+    function updateFace() {
+      let mood = 'neutral';
+
+      if (dragIntensity > 0.7 || activeVoices > 5) {
+        mood = 'excited';
+      } else if (dragIntensity > 0.3 || activeVoices > 2) {
+        mood = 'happy';
+      } else if (theme === 'dark' || particleColor[0] < 100) {
+        mood = 'concerned';
+      }
+
+      switch (mood) {
+        case 'happy':
+          eyes.forEach(e => {
+            e.style.transform = 'scale(1.2)';
+            e.style.background = 'white';
+          });
+          mouth.style.borderRadius = '0 0 50% 50%';
+          mouth.style.transform = 'rotate(0deg)';
+          break;
+        case 'excited':
+          eyes.forEach(e => {
+            e.style.transform = 'scale(1.5) rotate(20deg)';
+            e.style.background = 'yellow';
+          });
+          mouth.style.borderRadius = '50%';
+          mouth.style.transform = 'rotate(10deg)';
+          break;
+        case 'concerned':
+          eyes.forEach(e => {
+            e.style.transform = 'scale(0.8)';
+            e.style.background = 'gray';
+          });
+          mouth.style.borderRadius = '50% 50% 0 0';
+          mouth.style.transform = 'rotate(-10deg)';
+          break;
+        default:
+          eyes.forEach(e => {
+            e.style.transform = 'scale(1)';
+            e.style.background = 'white';
+          });
+          mouth.style.borderRadius = '50%';
+          mouth.style.transform = 'rotate(0deg)';
+      }
+
+      // Bonus: blinking
+      if (mood === 'excited' && Math.random() < 0.05) {
+        eyes.forEach(e => e.style.opacity = '0');
+        setTimeout(() => eyes.forEach(e => e.style.opacity = '1'), 150);
+      }
+    }
+
+    // Simulate app updates
+    setInterval(() => {
+      dragIntensity = Math.random();
+      activeVoices = Math.floor(Math.random() * 10);
+      particleColor = [Math.random() * 255, Math.random() * 255, Math.random() * 255];
+      theme = Math.random() > 0.5 ? 'ambient' : 'dark';
+      updateFace();
+    }, 500);
+
+    // Your actual app rendering logic goes here
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // draw particles, blobs, etc.
+      requestAnimationFrame(render);
+    }
+    render();
+  </script>
+</body>
+</html>

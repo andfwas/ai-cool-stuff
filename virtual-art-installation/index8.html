@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blob Choir Rebuild</title>
+  <script src="https://cdn.jsdelivr.net/npm/tone@latest/build/Tone.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/build/dat.gui.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: black;
+      font-family: sans-serif;
+    }
+    canvas {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    #reactive-face {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30vw;
+      height: 30vw;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .eyes {
+      position: absolute;
+      top: 25%;
+      width: 100%;
+      height: 20%;
+    }
+    .eye {
+      position: absolute;
+      width: 20%;
+      height: 100%;
+      background: white;
+      border-radius: 50%;
+      transition: all 0.2s ease;
+    }
+    .eye.left {
+      left: 20%;
+    }
+    .eye.right {
+      right: 20%;
+    }
+    .mouth {
+      position: absolute;
+      bottom: 20%;
+      left: 25%;
+      width: 50%;
+      height: 20%;
+      background: white;
+      border-radius: 50%;
+      transition: all 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="appCanvas"></canvas>
+  <div id="reactive-face">
+    <div class="eyes">
+      <div class="eye left"></div>
+      <div class="eye right"></div>
+    </div>
+    <div class="mouth"></div>
+  </div>
+    <script>
+    const canvas = document.getElementById('appCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // App state
+    const state = {
+      colorShift: [255, 255, 255],
+      dragDistortion: 0.5,
+      interactionRadius: 100,
+      smokeTheme: 'ambient',
+      psychedelic: false,
+      soundOn: true,
+      dragIntensity: 0,
+      activeVoices: 0
+    };
+
+    // Tone.js setup
+    const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+    synth.set({ volume: -8 });
+    const notes = ['C4', 'E4', 'G4', 'B4', 'D5'];
+
+    function triggerSound() {
+      if (!state.soundOn) return;
+      const note = notes[Math.floor(Math.random() * notes.length)];
+      synth.triggerAttackRelease(note, '8n');
+      state.activeVoices = Math.min(state.activeVoices + 1, 10);
+      setTimeout(() => state.activeVoices--, 500);
+    }
+
+    // dat.GUI controls
+    const gui = new dat.GUI();
+    gui.addColor(state, 'colorShift').name('Color Shift');
+    gui.add(state, 'dragDistortion', 0, 1).name('Drag Distortion');
+    gui.add(state, 'interactionRadius', 50, 300).name('Interaction Radius');
+    gui.add(state, 'smokeTheme', ['ambient', 'psychedelic']).name('Smoke Theme');
+    gui.add(state, 'psychedelic').name('Psychedelic');
+    gui.add(state, 'soundOn').name('Sound On/Off');
+
+    // Reactive face logic
+    function updateFace({ dragIntensity, activeVoices, smokeTheme, colorShift }) {
+      const eyes = document.querySelectorAll('.eye');
+      const mouth = document.querySelector('.mouth');
+
+      let mood = 'neutral';
+      if (dragIntensity > 0.7 || activeVoices > 5) mood = 'excited';
+      else if (dragIntensity > 0.3 || activeVoices > 2) mood = 'happy';
+      else if (smokeTheme === 'psychedelic' || colorShift[0] < 100) mood = 'concerned';
+
+      switch (mood) {
+        case 'happy':
+          eyes.forEach(e => {
+            e.style.transform = 'scale(1.2)';
+            e.style.background = 'white';
+          });
+          mouth.style.borderRadius = '0 0 50% 50%';
+          mouth.style.transform = 'rotate(0deg)';
+          break;
+        case 'excited':
+          eyes.forEach(e => {
+            e.style.transform = 'scale(1.5) rotate(20deg)';
+            e.style.background = 'yellow';
+          });
+          mouth.style.borderRadius = '50%';
+          mouth.style.transform = 'rotate(10deg)';
+          break;
+        case 'concerned':
+          eyes.forEach(e => {
+            e.style.transform = 'scale(0.8)';
+            e.style.background = 'gray';
+          });
+          mouth.style.borderRadius = '50% 50% 0 0';
+          mouth.style.transform = 'rotate(-10deg)';
+          break;
+        default:
+          eyes.forEach(e => {
+            e.style.transform = 'scale(1)';
+            e.style.background = 'white';
+          });
+          mouth.style.borderRadius = '50%';
+          mouth.style.transform = 'rotate(0deg)';
+      }
+
+      if (mood === 'excited' && Math.random() < 0.05) {
+        eyes.forEach(e => e.style.opacity = '0');
+        setTimeout(() => eyes.forEach(e => e.style.opacity = '1'), 150);
+      }
+    }
+
+    // Canvas render loop
+    let lastX = 0;
+    canvas.addEventListener('mousemove', e => {
+      const dx = Math.abs(e.clientX - lastX);
+      state.dragIntensity = Math.min(dx / 100, 1);
+      lastX = e.clientX;
+      triggerSound();
+    });
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const [r, g, b] = state.colorShift;
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+
+      for (let i = 0; i < 20; i++) {
+        const x = Math.random() * canvas.width;
+        const y = Math.random() * canvas.height;
+        const size = 20 + state.dragDistortion * 40;
+        ctx.fillRect(x, y, size, size);
+      }
+
+      updateFace({
+        dragIntensity: state.dragIntensity,
+        activeVoices: state.activeVoices,
+        smokeTheme: state.smokeTheme,
+        colorShift: state.colorShift
+      });
+
+      requestAnimationFrame(render);
+    }
+
+    render();
+  </script>
+</body>
+</html>
